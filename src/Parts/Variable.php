@@ -35,7 +35,7 @@ class Variable
 
     protected function defaultValueToString(mixed $value): string
     {
-        return match(true) {
+        return match (true) {
             is_integer($value), is_float($value) => $value,
             is_array($value) => sprintf(
                 "[%s]",

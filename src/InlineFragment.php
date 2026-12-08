@@ -3,6 +3,7 @@
 namespace Cis\GqlBuilder;
 
 use Override;
+use RuntimeException;
 
 class InlineFragment extends Query
 {
@@ -20,12 +21,12 @@ class InlineFragment extends Query
     #[Override]
     public function setArguments(array $arguments = []): Query
     {
-        throw new \RuntimeException('Arguments are not allowed on InlineFragments');
+        throw new RuntimeException('Arguments are not allowed on InlineFragments');
     }
 
     #[Override]
     public function setVariables(array $variables = []): Query
     {
-        throw new \RuntimeException('Arguments are not allowed on InlineFragments');
+        throw new RuntimeException('Arguments are not allowed on InlineFragments');
     }
 }

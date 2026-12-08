@@ -8,8 +8,8 @@ class Fragment extends Query
 
     public function __construct(
         string $name,
-        protected string $reference)
-    {
+        protected string $reference
+    ) {
         parent::__construct($name);
     }
 

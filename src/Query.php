@@ -4,18 +4,20 @@
 
 namespace Cis\GqlBuilder;
 
+use Cis\GqlBuilder\Interfaces\PaginationArgumentInterface;
 use Cis\GqlBuilder\Parts\Argument;
+use Cis\GqlBuilder\Parts\PaginationArgument;
 use Cis\GqlBuilder\Parts\SelectionSet;
 use Cis\GqlBuilder\Parts\Variable;
 use InvalidArgumentException;
 use RuntimeException;
 
-class Query
+class Query implements PaginationArgumentInterface
 {
     public const int QUERY_PRETTY_PRINT = 1;
     public const int QUERY_FILTER_OUT_TYPE_QUERIES = 2;
     protected const string OPERATION_NAME = 'query';
-    const string BASE_QUERY_FORMAT = '%s%s%s{%s}';
+    protected const string BASE_QUERY_FORMAT = '%s%s%s{%s}';
 
     protected SelectionSet $selectionSet;
     protected array $arguments = [];
@@ -27,6 +29,7 @@ class Query
     protected int $flags = 0;
 
     protected string $queryName = '';
+    protected PaginationArgumentInterface|null $paginator = null;
 
     public static function root(
         array $selectionSet = [],
@@ -47,8 +50,8 @@ class Query
         array $selectionSet = [],
         array $variables = [],
         array $arguments = [],
-    ): static {
-        return (new static($name, $alias))->setSelectionSet($selectionSet)->setVariables(
+    ): Query {
+        return (new Query($name, $alias))->setSelectionSet($selectionSet)->setVariables(
             array_map(
                 fn($v) => $v instanceof Variable ? $v : new Variable(...$v),
                 $variables
@@ -66,8 +69,8 @@ class Query
         array $selectionSet,
         string $alias = '',
         array $arguments = [],
-    ): static {
-        return (new static($name, $alias))->setNested()->setSelectionSet($selectionSet)->setArguments(
+    ): Query {
+        return (new Query($name, $alias))->setNested()->setSelectionSet($selectionSet)->setArguments(
             array_map(
                 fn($a) => $a instanceof Argument ? $a : new Argument(...$a),
                 $arguments
@@ -190,6 +193,32 @@ class Query
     public function hasEmptySelectionSet(): bool
     {
         return !isset($this->selectionSet) || $this->selectionSet->count() == 0;
+    }
+
+    public function enablePagination(PaginationArgument $paginator): void
+    {
+        $this->paginator = $paginator;
+
+        $arguments = $this->arguments;
+        $this->arguments = [];
+        foreach ($arguments as $argument) {
+            if (in_array(PaginationArgumentInterface::class, class_implements($argument))) {
+                continue;
+            }
+            $this->arguments[] = $argument;
+        }
+
+        $this->arguments[] = $this->paginator;
+    }
+
+    public function setLimit(int|string $limit): void
+    {
+        $this->paginator?->setLimit($limit);
+    }
+
+    public function setOffset(int|string $offset): void
+    {
+        $this->paginator?->setOffset($offset);
     }
 
     protected function generateArguments(): string
@@ -342,7 +371,7 @@ class Query
     {
         $reformattedQuery = [];
 
-        foreach ($query as $i => $value) {
+        foreach ($query as $value) {
             if (preg_match('/^(\t+)([\w_-] ?)+$/', $value, $matches)) {
                 $parts = array_map(fn($p) => $matches[1] . $p, explode(' ', ltrim($matches[0], "\t")));
                 array_push($reformattedQuery, ...$parts);
