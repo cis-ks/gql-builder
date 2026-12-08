@@ -2,8 +2,8 @@
 
 namespace Cis\GqlBuilder;
 
+use Cis\GqlBuilder\Exceptions\UnsupportedOperationException;
 use Override;
-use RuntimeException;
 
 class FragmentReference extends InlineFragment
 {
@@ -18,6 +18,6 @@ class FragmentReference extends InlineFragment
     #[Override]
     public function setSelectionSet(array $selectionSet = []): Query
     {
-        throw new RuntimeException('SelectionSet is not allowed on a FragmentReference');
+        throw new UnsupportedOperationException('SelectionSet is not allowed on a FragmentReference');
     }
 }

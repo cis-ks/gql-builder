@@ -19,6 +19,6 @@ class FiltersArgumentTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new FiltersArgument('abc');
+        (string)new FiltersArgument('abc');
     }
 }

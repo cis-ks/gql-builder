@@ -4,13 +4,14 @@
 
 namespace Cis\GqlBuilder;
 
+use Cis\GqlBuilder\Exceptions\EmptySelectionSetException;
 use Cis\GqlBuilder\Interfaces\PaginationArgumentInterface;
 use Cis\GqlBuilder\Parts\Argument;
 use Cis\GqlBuilder\Parts\PaginationArgument;
 use Cis\GqlBuilder\Parts\SelectionSet;
 use Cis\GqlBuilder\Parts\Variable;
+use Cis\GqlBuilder\Utils\QueryPrettifier;
 use InvalidArgumentException;
-use RuntimeException;
 
 class Query implements PaginationArgumentInterface
 {
@@ -35,10 +36,10 @@ class Query implements PaginationArgumentInterface
         array $selectionSet = [],
         array $fragments = [],
         array $variables = [],
-    ): static {
+    ): Query {
         return static::create(selectionSet: $selectionSet, variables: $variables)->setFragments(
             array_map(
-                fn($f) => $f instanceof Fragment ? $f : new Fragment(...$f),
+                fn($f) => $f instanceof Fragment ? $f : static::fragment(...$f),
                 $fragments
             )
         );
@@ -80,13 +81,17 @@ class Query implements PaginationArgumentInterface
 
     public static function fragment(string $name, string $reference, array $selectionSet): Fragment
     {
-        return (new Fragment($name, $reference))->setSelectionSet($selectionSet);
+        $fragment = new Fragment($name, $reference);
+        $fragment->setSelectionSet($selectionSet);
+        return $fragment;
     }
 
     public function __construct(
         protected string $name = '',
         protected string $alias = '',
     ) {
+        $this->selectionSet = new SelectionSet();
+        $this->typeQueries = new SelectionSet();
     }
 
     public function __toString(): string
@@ -178,11 +183,7 @@ class Query implements PaginationArgumentInterface
 
     public function getTypeQueries(): array
     {
-        if (isset($this->typeQueries)) {
-            return $this->typeQueries->toArray();
-        }
-
-        return [];
+        return $this->typeQueries->toArray();
     }
 
     public function isTypeQuery(): bool
@@ -192,7 +193,7 @@ class Query implements PaginationArgumentInterface
 
     public function hasEmptySelectionSet(): bool
     {
-        return !isset($this->selectionSet) || $this->selectionSet->count() == 0;
+        return $this->selectionSet->count() == 0;
     }
 
     public function enablePagination(PaginationArgument $paginator): void
@@ -245,8 +246,8 @@ class Query implements PaginationArgumentInterface
             $flags = $this->flags;
         }
 
-        if ($this->selectionSet->count() == 0) {
-            throw new RuntimeException("Empty Selection-Sets are not supported");
+        if ($this->getSelectionSet()->count() == 0) {
+            throw new EmptySelectionSetException("Empty Selection-Sets are not supported");
         }
 
         $query = $this->nested ? $this->generateSubQuery() : $this->generateRootQuery();
@@ -266,7 +267,6 @@ class Query implements PaginationArgumentInterface
     {
         if (
             ($this->flags & static::QUERY_FILTER_OUT_TYPE_QUERIES) != static::QUERY_FILTER_OUT_TYPE_QUERIES
-            && isset($this->typeQueries)
             && $this->typeQueries->count() > 0
         ) {
             return $this->selectionSet->merge($this->typeQueries);
@@ -282,7 +282,7 @@ class Query implements PaginationArgumentInterface
             static::OPERATION_NAME,
             $this->queryName !== '' ? ' ' . $this->queryName : '',
             $this->generateVariables(),
-            ($this->name !== '' && $this->selectionSet->hasFields())
+            $this->name !== ''
                 ? $this->generateSubQuery()
                 : $this->getSelectionSet()
         );
@@ -301,93 +301,6 @@ class Query implements PaginationArgumentInterface
 
     protected function prettifyQuery(string $query): string
     {
-        $newQuery = $this->splitQueryOnBrackets($query);
-        $newQuery = $this->insertLineIntend($newQuery);
-        $newQuery = $this->reformatQueryStringFields($newQuery);
-
-        $newQuery = str_replace(
-            ["\t", ":  {"],
-            [str_repeat(" ", $this->lineIndent), ": {"],
-            implode("\n", $newQuery)
-        );
-
-        return preg_replace('/([^(]+)\(/', '$1 (', $newQuery);
-    }
-
-    /**
-     * @param string $query
-     * @return array
-     */
-    private function splitQueryOnBrackets(string $query): array
-    {
-        $newQuery = explode("\n", str_replace(["{", "}"], [" {\n", "\n}\n"], $query));
-        for ($i = 1; $i < count($newQuery); $i++) {
-            if (str_contains($newQuery[$i], "{")) {
-                if (str_contains($newQuery[$i - 1], "(") && !str_contains($newQuery[$i - 1], ")")) {
-                    $newQuery[$i] = trim($newQuery[$i - 1], "\t") . $newQuery[$i];
-                    unset($newQuery[$i - 1]);
-                }
-            } elseif (
-                str_contains($newQuery[$i - 1], '{')
-                && str_contains($newQuery[$i - 1], '(')
-                && !str_contains($newQuery[$i - 1], ')')
-            ) {
-                $newQuery[$i] = $newQuery[$i - 1] . $newQuery[$i];
-                unset($newQuery[$i - 1]);
-            }
-        }
-        return array_filter($newQuery, fn($q) => trim($q) !== '');
-    }
-
-    /**
-     * @param array $newQuery
-     * @return array
-     */
-    private function insertLineIntend(array $newQuery): array
-    {
-        $level = 0;
-        foreach ($newQuery as $i => $value) {
-            if (str_ends_with($value, '{')) {
-                $newQuery[$i] = str_repeat("\t", $level) . $value;
-                $level++;
-            } elseif (str_ends_with($value, '}')) {
-                $level--;
-                if ($level < 0) {
-                    $level = 0;
-                }
-                $newQuery[$i] = str_repeat("\t", $level) . $value;
-            } else {
-                $newQuery[$i] = str_repeat("\t", $level) . $value;
-            }
-        }
-        return $newQuery;
-    }
-
-    /**
-     * @param array $query
-     * @return array
-     */
-    private function reformatQueryStringFields(array $query): array
-    {
-        $reformattedQuery = [];
-
-        foreach ($query as $value) {
-            if (preg_match('/^(\t+)([\w_-] ?)+$/', $value, $matches)) {
-                $parts = array_map(fn($p) => $matches[1] . $p, explode(' ', ltrim($matches[0], "\t")));
-                array_push($reformattedQuery, ...$parts);
-            } elseif (preg_match('/^(\t+)([\w_-] ?)+({)?$/', $value, $matches)) {
-                $parts = array_map(fn($p) => $matches[1] . $p, explode(' ', trim($matches[0], "\t {")));
-                if (array_key_exists(3, $matches) && $matches[3] == '{') {
-                    $lastPart = array_pop($parts);
-                    array_push($reformattedQuery, ...$parts);
-                    $reformattedQuery[] = $lastPart . ' {';
-                } else {
-                    array_push($reformattedQuery, ...$parts);
-                }
-            } else {
-                $reformattedQuery[] = $value;
-            }
-        }
-        return $reformattedQuery;
+        return (new QueryPrettifier($this->lineIndent))->prettify($query);
     }
 }

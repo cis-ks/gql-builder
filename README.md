@@ -57,7 +57,7 @@ query {
 }  
 ```
 
-Please keep in mind that these examples are the easiest implementation that it is possible and the "global" query will only be set if scalar fields are within the Selection-Set.
+Please keep in mind that these examples are the easiest implementation that is possible: if a name is set on the root query, it is rendered as a field (including its alias and arguments) inside the `query{...}` operation. Use `setQueryName()` to set the name of the operation itself.
 
 The clean and correct way (and also a more complex example) will be the generation of an "empty" root-query and define all Queries within the selection set:
 

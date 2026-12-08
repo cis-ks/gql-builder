@@ -5,7 +5,6 @@ namespace Cis\GqlBuilder\Tests\Parts;
 use Cis\GqlBuilder\Parts\Argument;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 class ArgumentTest extends TestCase
@@ -53,16 +52,14 @@ class ArgumentTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new Argument('filters', 'abc', isQueryType: true);
+        (string)new Argument('filters', 'abc', isQueryType: true);
     }
 
-    #[Group('known-bug')]
     public function testListValueIsWrappedInBrackets(): void
     {
         $this->assertSame('ids: ["1", "2"]', (string)new Argument('ids', ['1', '2']));
     }
 
-    #[Group('known-bug')]
     public function testApostropheIsNotEscaped(): void
     {
         $this->assertSame('name: "O\'Brien"', (string)new Argument('name', "O'Brien"));
@@ -73,7 +70,6 @@ class ArgumentTest extends TestCase
         $this->assertSame('name: "a\\"b"', (string)new Argument('name', 'a"b'));
     }
 
-    #[Group('known-bug')]
     public function testUnicodeInObjectValueIsPreserved(): void
     {
         $this->assertSame(
@@ -82,12 +78,58 @@ class ArgumentTest extends TestCase
         );
     }
 
-    #[Group('known-bug')]
     public function testDoubleQuoteInObjectValueIsEscaped(): void
     {
         $this->assertSame(
             'filters: {name: "a\\"b"}',
             (string)new Argument('filters', ['name' => 'a"b'], true)
         );
+    }
+
+    public function testControlCharactersAreEscaped(): void
+    {
+        $this->assertSame('text: "a\\nb\\\\c"', (string)new Argument('text', "a\nb\\c"));
+    }
+
+    public function testNestedListValues(): void
+    {
+        $this->assertSame('matrix: [[1, 2], [3]]', (string)new Argument('matrix', [[1, 2], [3]]));
+    }
+
+    public function testListInsideObjectValue(): void
+    {
+        $this->assertSame(
+            'filters: {id: {in_list: [1,2]},name: {in_list: ["a","b"]}}',
+            (string)new Argument('filters', ['id' => ['in_list' => [1, 2]], 'name' => ['in_list' => ['a', 'b']]], true)
+        );
+    }
+
+    public function testListAsObjectValue(): void
+    {
+        $this->assertSame('ids: [1,2]', (string)new Argument('ids', [1, 2], true));
+    }
+
+    public function testNullInsideObjectValue(): void
+    {
+        $this->assertSame('filters: {site: null}', (string)new Argument('filters', ['site' => null], true));
+    }
+
+    public function testEnumValue(): void
+    {
+        $this->assertSame('status: ACTIVE', (string)new Argument('status', 'ACTIVE', valueIsEnum: true));
+        $this->assertSame(
+            'filters: {status: {exact: ACTIVE}}',
+            (string)new Argument('filters', ['status' => ['exact' => 'ACTIVE']], true, true)
+        );
+    }
+
+    public function testObjectOfArguments(): void
+    {
+        $argument = new Argument('filters', [
+            new Argument('name', 'abc'),
+            new Argument('status', 'ACTIVE', valueIsEnum: true),
+        ], true);
+
+        $this->assertSame('filters: {name: "abc", status: ACTIVE}', (string)$argument);
     }
 }

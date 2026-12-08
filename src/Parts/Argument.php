@@ -2,7 +2,9 @@
 
 namespace Cis\GqlBuilder\Parts;
 
+use Cis\GqlBuilder\Utils\StringFormatter;
 use InvalidArgumentException;
+use JsonException;
 
 class Argument
 {
@@ -45,12 +47,15 @@ class Argument
         return 'null';
     }
 
+    /**
+     * @throws JsonException
+     */
     protected function generateStringValue(mixed $value): string
     {
         if (str_starts_with($value, '$') || $this->valueIsEnum) {
             return $value;
         } else {
-            return '"' . addslashes($value) . '"';
+            return StringFormatter::quote($value);
         }
     }
 
@@ -68,23 +73,32 @@ class Argument
     {
         if (is_array($value) && $this->hasOnlyArgumentsInList($value)) {
             return sprintf("{%s}", implode(', ', array_map(fn ($v) => (string)$v, $value)));
-        } else {
-            $value = stripslashes(json_encode($value));
-            // Strip quotes from keys
-            $value = preg_replace('/([{,])"([^"]+)":/', '$1$2: ', $value);
-            // Strip quotes from variable-values
-            $value = preg_replace('/"(\$[^"]+)"/', '$1', $value);
-            if ($this->valueIsEnum) {
-                return preg_replace('/"([^"]+)"/', '$1', $value);
-            } else {
-                return $value;
-            }
         }
+
+        return $this->generateObjectPart($value);
+    }
+
+    protected function generateObjectPart(mixed $value): string
+    {
+        if (!is_array($value)) {
+            return $this->generateValue($value);
+        }
+
+        if (array_is_list($value)) {
+            return sprintf('[%s]', implode(',', array_map(fn ($v) => $this->generateObjectPart($v), $value)));
+        }
+
+        $fields = [];
+        foreach ($value as $key => $fieldValue) {
+            $fields[] = sprintf('%s: %s', $key, $this->generateObjectPart($fieldValue));
+        }
+
+        return sprintf('{%s}', implode(',', $fields));
     }
 
     protected function generateArrayValue(mixed $value): string
     {
-        return implode(', ', array_map(fn ($v) => $this->generateValue($v), $value));
+        return sprintf('[%s]', implode(', ', array_map(fn ($v) => $this->generateValue($v), $value)));
     }
 
     protected function hasOnlyArgumentsInList(array $value): bool

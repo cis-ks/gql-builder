@@ -3,14 +3,13 @@
 namespace Cis\GqlBuilder\Tests;
 
 use Cis\GqlBuilder\Enums\VariableTypes;
+use Cis\GqlBuilder\Exceptions\EmptySelectionSetException;
 use Cis\GqlBuilder\Parts\Argument;
 use Cis\GqlBuilder\Parts\FiltersArgument;
 use Cis\GqlBuilder\Parts\Variable;
 use Cis\GqlBuilder\Query;
 use InvalidArgumentException;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 class QueryTest extends TestCase
 {
@@ -116,7 +115,7 @@ class QueryTest extends TestCase
 
     public function testEmptySelectionSetThrows(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(EmptySelectionSetException::class);
 
         (string)(new Query('device_list'))->setSelectionSet([]);
     }
@@ -156,7 +155,6 @@ class QueryTest extends TestCase
         $this->assertSame([], (new Query())->getTypeQueries());
     }
 
-    #[Group('known-bug')]
     public function testQueryWithOnlyTypeQuery(): void
     {
         $query = Query::create(selectionSet: [
@@ -166,15 +164,13 @@ class QueryTest extends TestCase
         $this->assertSame('query{__type(name: "DeviceType"){name}}', (string)$query);
     }
 
-    #[Group('known-bug')]
-    public function testQueryWithoutSelectionSetThrowsRuntimeException(): void
+    public function testQueryWithoutSelectionSetThrowsEmptySelectionSetException(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(EmptySelectionSetException::class);
 
         (string)new Query('device_list');
     }
 
-    #[Group('known-bug')]
     public function testNamedRootQueryWithOnlySubQueriesKeepsArguments(): void
     {
         $query = Query::create(
@@ -184,5 +180,24 @@ class QueryTest extends TestCase
         );
 
         $this->assertSame('query{device_list(first: 5){interfaces{id}}}', (string)$query);
+    }
+
+    public function testNamedRootQueryWithAlias(): void
+    {
+        $query = Query::create(
+            name: 'device_list',
+            alias: 'devices',
+            selectionSet: [Query::query('interfaces', ['id'])],
+        );
+
+        $this->assertSame('query{devices: device_list{interfaces{id}}}', (string)$query);
+    }
+
+    public function testFilteredOutTypeQueryOnlyThrows(): void
+    {
+        $this->expectException(EmptySelectionSetException::class);
+
+        (string)Query::create(selectionSet: [Query::query('__type', ['name'])])
+            ->setOutputFlags(Query::QUERY_FILTER_OUT_TYPE_QUERIES);
     }
 }

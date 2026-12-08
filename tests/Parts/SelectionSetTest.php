@@ -47,7 +47,7 @@ class SelectionSetTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        new SelectionSet([42]);
+        (string)new SelectionSet([42]);
     }
 
     public function testMergeKeepsOriginalOrder(): void

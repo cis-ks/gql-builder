@@ -6,7 +6,6 @@ use Cis\GqlBuilder\Enums\VariableTypes;
 use Cis\GqlBuilder\Parts\Argument;
 use Cis\GqlBuilder\Parts\Variable;
 use Cis\GqlBuilder\Query;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 class PrettyPrintTest extends TestCase
@@ -83,7 +82,6 @@ class PrettyPrintTest extends TestCase
         $this->assertSame("query {\n    device_list {\n        id\n    }\n}", (string)$query);
     }
 
-    #[Group('known-bug')]
     public function testStringLiteralsAreNotAltered(): void
     {
         $query = Query::create(
@@ -93,5 +91,28 @@ class PrettyPrintTest extends TestCase
         )->setOutputFlags(Query::QUERY_PRETTY_PRINT);
 
         $this->assertStringContainsString('"a {b} (c)"', (string)$query);
+    }
+
+    public function testEscapedQuotesInLiteralsAndVariableDefaults(): void
+    {
+        $query = Query::create(
+            selectionSet: [
+                Query::query('device_list', ['id'], arguments: [
+                    new Argument('filters', ['name' => ['exact' => 'say "hi" {x}']], true),
+                ]),
+            ],
+            variables: [['status', VariableTypes::String, false, false, 'a  (b)']],
+        )->setOutputFlags(Query::QUERY_PRETTY_PRINT);
+
+        $this->assertSame(
+            implode("\n", [
+                'query ($status: String = "a  (b)") {',
+                '    device_list (filters: {name: {exact: "say \"hi\" {x}"}}) {',
+                '        id',
+                '    }',
+                '}',
+            ]),
+            (string)$query
+        );
     }
 }

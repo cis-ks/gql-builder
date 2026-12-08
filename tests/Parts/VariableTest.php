@@ -5,7 +5,6 @@ namespace Cis\GqlBuilder\Tests\Parts;
 use Cis\GqlBuilder\Enums\VariableTypes;
 use Cis\GqlBuilder\Parts\Variable;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 class VariableTest extends TestCase
@@ -39,31 +38,33 @@ class VariableTest extends TestCase
             'float' => [VariableTypes::Float, 1.5, '$v: Float = 1.5'],
             'string' => [VariableTypes::String, 'abc', '$v: String = "abc"'],
             'array' => [VariableTypes::IDArray, [1, 2], '$v: [ID] = [1,2]'],
+            'string with quote' => [VariableTypes::String, 'a"b', '$v: String = "a\\"b"'],
+            'umlaut' => [VariableTypes::String, 'Gerät', '$v: String = "Gerät"'],
+            'zero' => [VariableTypes::Int, 0, '$v: Int = 0'],
+            'object' => [VariableTypes::String, ['a' => 1, 'b' => 'x'], '$v: String = {a: 1,b: "x"}'],
         ];
     }
 
     #[DataProvider('defaultValueProvider')]
     public function testDefaultValue(VariableTypes $type, mixed $default, string $expected): void
     {
-        $this->assertSame($expected, trim((string)new Variable('v', $type, defaultValue: $default)));
+        $this->assertSame($expected, (string)new Variable('v', $type, defaultValue: $default));
     }
 
-    #[Group('known-bug')]
     public function testBooleanDefaultValue(): void
     {
         $false = new Variable('v', VariableTypes::Boolean, defaultValue: false);
         $true = new Variable('v', VariableTypes::Boolean, defaultValue: true);
 
-        $this->assertSame('$v: Boolean = false', trim((string)$false));
-        $this->assertSame('$v: Boolean = true', trim((string)$true));
+        $this->assertSame('$v: Boolean = false', (string)$false);
+        $this->assertSame('$v: Boolean = true', (string)$true);
     }
 
-    #[Group('known-bug')]
     public function testStringDefaultValueIsNotAltered(): void
     {
         $this->assertSame(
             '$v: String = "a  b"',
-            trim((string)new Variable('v', VariableTypes::String, defaultValue: 'a  b'))
+            (string)new Variable('v', VariableTypes::String, defaultValue: 'a  b')
         );
     }
 }

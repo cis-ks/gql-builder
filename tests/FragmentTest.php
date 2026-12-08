@@ -2,14 +2,13 @@
 
 namespace Cis\GqlBuilder\Tests;
 
+use Cis\GqlBuilder\Exceptions\UnsupportedOperationException;
 use Cis\GqlBuilder\Fragment;
 use Cis\GqlBuilder\FragmentReference;
 use Cis\GqlBuilder\InlineFragment;
 use Cis\GqlBuilder\Parts\Argument;
 use Cis\GqlBuilder\Query;
-use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 class FragmentTest extends TestCase
 {
@@ -65,18 +64,19 @@ class FragmentTest extends TestCase
         $fragment = (new InlineFragment('DeviceFields'))->setSelectionSet([]);
 
         $this->assertSame('...DeviceFields', (string)$fragment);
+        $this->assertSame('...DeviceFields', (string)new InlineFragment('DeviceFields'));
     }
 
     public function testInlineFragmentRejectsArguments(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(UnsupportedOperationException::class);
 
         (new InlineFragment('DeviceType'))->setArguments([new Argument('a', 1)]);
     }
 
     public function testInlineFragmentRejectsVariables(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(UnsupportedOperationException::class);
 
         (new InlineFragment('DeviceType'))->setVariables([]);
     }
@@ -88,12 +88,11 @@ class FragmentTest extends TestCase
 
     public function testFragmentReferenceRejectsSelectionSet(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(UnsupportedOperationException::class);
 
         (new FragmentReference('DeviceFields'))->setSelectionSet(['id']);
     }
 
-    #[Group('known-bug')]
     public function testRootQueryWithFragmentGivenAsArray(): void
     {
         $query = Query::root(
