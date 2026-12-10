@@ -84,8 +84,8 @@ class Argument
             return $this->generateValue($value);
         }
 
-        if (array_is_list($value)) {
-            return sprintf('[%s]', implode(',', array_map(fn ($v) => $this->generateObjectPart($v), $value)));
+        if (StringFormatter::isListLike($value)) {
+            return sprintf('[%s]', implode(',', array_map(fn ($v) => $this->generateObjectPart($v), array_values($value))));
         }
 
         $fields = [];
@@ -98,7 +98,7 @@ class Argument
 
     protected function generateArrayValue(mixed $value): string
     {
-        return sprintf('[%s]', implode(', ', array_map(fn ($v) => $this->generateValue($v), $value)));
+        return sprintf('[%s]', implode(', ', array_map(fn ($v) => $this->generateValue($v), array_values($value))));
     }
 
     protected function hasOnlyArgumentsInList(array $value): bool

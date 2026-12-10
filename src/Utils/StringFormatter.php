@@ -23,4 +23,13 @@ class StringFormatter
     {
         return json_encode($input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
+
+    /**
+     * Arrays with only integer keys (e.g. the result of array_filter() or array_unique())
+     * are treated as lists, as integers are no valid GraphQL object field names.
+     */
+    public static function isListLike(array $value): bool
+    {
+        return array_is_list($value) || count(array_filter(array_keys($value), 'is_int')) === count($value);
+    }
 }

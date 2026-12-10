@@ -15,6 +15,28 @@ class FiltersArgumentTest extends TestCase
         $this->assertSame('filters: {name: {exact: $name}}', (string)$argument);
     }
 
+    public function testRendersVariableInList(): void
+    {
+        $argument = new FiltersArgument(['id' => ['in_list' => '$ids']]);
+
+        $this->assertSame('filters: {id: {in_list: $ids}}', (string)$argument);
+    }
+
+    public function testRendersInlineList(): void
+    {
+        $argument = new FiltersArgument(['id' => ['in_list' => [649, 800]]]);
+
+        $this->assertSame('filters: {id: {in_list: [649,800]}}', (string)$argument);
+    }
+
+    public function testRendersArrayWithNonSequentialIntKeysAsList(): void
+    {
+        $ids = array_filter([0 => 1, 3 => 649, 7 => 800], fn($id) => $id > 1);
+        $argument = new FiltersArgument(['id' => ['in_list' => $ids]]);
+
+        $this->assertSame('filters: {id: {in_list: [649,800]}}', (string)$argument);
+    }
+
     public function testRequiresArray(): void
     {
         $this->expectException(InvalidArgumentException::class);

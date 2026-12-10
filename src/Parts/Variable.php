@@ -41,9 +41,9 @@ class Variable
             is_bool($value) => $value ? 'true' : 'false',
             is_int($value), is_float($value) => (string)$value,
             is_string($value) => StringFormatter::quote($value),
-            is_array($value) && array_is_list($value) => sprintf(
+            is_array($value) && StringFormatter::isListLike($value) => sprintf(
                 '[%s]',
-                implode(',', array_map(fn ($v) => $this->defaultValueToString($v), $value))
+                implode(',', array_map(fn ($v) => $this->defaultValueToString($v), array_values($value)))
             ),
             is_array($value) => sprintf(
                 '{%s}',
